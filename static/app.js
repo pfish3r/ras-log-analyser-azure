@@ -279,6 +279,39 @@ $('admin-form').addEventListener('submit',async event=>{
   }catch(error){$('admin-message').textContent=error.message;$('save-admin').disabled=false;}
 });
 let bundleData=null;
+let bundleSearchRun=0, bundleSearchQuery='', bundleSearchMatches=new Map();
+function clearBundleSearch(){
+  bundleSearchRun++;bundleSearchQuery='';bundleSearchMatches.clear();
+  $('bundle-search').value='';$('bundle-search-progress').hidden=true;
+  $('bundle-search-status').textContent='Search is case-insensitive and covers all servers and dates.';
+  renderBundleLogs();
+}
+$('bundle-search-clear').addEventListener('click',clearBundleSearch);
+$('bundle-search-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const query=$('bundle-search').value.trim();
+  if(!bundleData || !query)return;
+  const run=++bundleSearchRun, token=bundleData.token;
+  bundleSearchQuery=query;bundleSearchMatches.clear();$('bundle-server').value='';
+  const logs=bundleData.servers.flatMap(server=>server.logs);
+  const bar=$('bundle-search-progress');bar.max=logs.length;bar.value=0;bar.hidden=false;
+  renderBundleLogs();
+  let completed=0;
+  try{
+    for(const log of logs){
+      if(run!==bundleSearchRun || bundleData?.token!==token)return;
+      $('bundle-search-status').textContent=`Searching ${completed} / ${logs.length} logs · ${log.server} / ${log.name}. You can open matching logs while search continues.`;
+      const response=await fetch('/api/bundle/search',{method:'POST',headers:{'Content-Type':'application/json','X-Logwatch-Analyze':'1'},body:JSON.stringify({token,log_id:log.id,query})});
+      if(run!==bundleSearchRun || bundleData?.token!==token)return;
+      if(!response.ok)throw new Error(await response.text());
+      const result=await response.json();
+      bundleSearchMatches.set(log.id,result.matches);bar.value=++completed;renderBundleLogs();
+    }
+    $('bundle-search-status').textContent=`Search complete: “${query}” found in ${[...bundleSearchMatches.values()].filter(n=>n>0).length} of ${logs.length} logs across all servers.`;
+  }catch(error){
+    if(run===bundleSearchRun)$('bundle-search-status').textContent=`Search stopped after ${completed} / ${logs.length} logs. Results are partial. ${error.message}`;
+  }finally{if(run===bundleSearchRun)bar.hidden=true;}
+});
 function isPrimaryRasLog(path){
   const filename = path.split(/[\\/]/).pop();
   return /^(?:controller|vdiagent|gateway|tsagent)(?:$|[._ -])/i.test(filename);
@@ -340,6 +373,8 @@ function renderBundleLogs(){
   const body=el('tbody');
   for(const log of logs){
     const row=el('tr');
+    const matches=bundleSearchMatches.get(log.id);
+    if(matches>0)row.className='bundle-search-match';
     const name=el('td');
     const filename=el('span',log.name);
     if(isPrimaryRasLog(log.name)){
@@ -347,10 +382,15 @@ function renderBundleLogs(){
       filename.title='Commonly reviewed RAS log';
     }
     name.append(filename,el('small',log.path));
+    if(bundleSearchQuery)name.append(el('small',matches===undefined?'Search pending':matches>0?`${matches.toLocaleString()} matching entries`:'No matches'));
     const action=el('td');const button=el('button','Analyse log');button.type='button';
     button.addEventListener('click',async()=>{
       if(analysisRunning || busyChanging)return;
       button.disabled=true;
+      if(bundleSearchQuery && matches>0){
+        $('analysis-search').value=bundleSearchQuery;$('analysis-severity').value='all';
+        $('analysis-period').value='all';appliedAnalysisPeriod='all';
+      }
       try{
         if(await runAnalysis({token:bundleData.token,log_id:log.id})){
           $('bundle-status').textContent='Analysis complete. Select another server or log to continue.';
@@ -374,6 +414,7 @@ function resetView(clearInputs){
   clearTimeout(analysisSearchTimer);
   try{sessionStorage.removeItem('ras.active-investigation');}catch{}
   investigationToken=null;bundleData=null;analysisSource=null;analysisData=null;
+  clearBundleSearch();
   selectedAnalysisIssue=null;analysisOffset=0;analysisRefreshPending=false;
   $('bundle-browser').hidden=true;$('bundle-logs').replaceChildren();
   $('bundle-server').replaceChildren();$('bundle-count').textContent='';

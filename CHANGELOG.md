@@ -1,5 +1,9 @@
 # Feature changelog
 
+## v1.4.0
+
+- Added bundle-wide text search with progress, highlighted matching logs, matching-entry counts and filtered drilldown across all servers and dates.
+
 ## v1.3.4
 
 - Increased the cumulative expanded bundle inspection allowance from 2 GiB to 8 GiB, including nested archives. Compressed uploads and individual entries remain limited to 1 GiB. Larger bundles require additional temporary disk space for extracted logs and analysis indexes.

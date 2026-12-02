@@ -100,3 +100,7 @@ When a message contains a saved phrase and the severity matches, select **Resolu
 | Analysis is slow or reports a failure | The first analysis builds a temporary index. Filters and pages query the index. A broad text search can still take time. Wait for completion and read the status message. A failed analysis can leave the previous results on screen. Recheck the source before using them. |
 
 For help, give your Sales Engineer the exact error text, the upload type and approximate size, the filters used, and the last step that worked. A short, redacted example is usually enough to begin investigating.
+
+## Search across a support bundle
+
+Use **Search all bundle logs** to find a hostname, IP address or other text. Search is literal and case-insensitive across all servers and dates, covering the text logs available in the bundle. Matching logs are highlighted and show matching-entry counts. Progress continues while you browse; logs not yet checked say Search pending. Choose **Analyse log** on a match to open its matching entries. **Clear search** removes the highlights. Initial searches may wait for logs to be indexed; subsequent searches reuse those indexes. Binary and skipped files are not searched.

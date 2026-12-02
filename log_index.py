@@ -53,6 +53,12 @@ class LogIndex:
                                latest=self.item(latest), files=files))
         return groups
 
+    def search_count(self, query):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.create_function("fold", 1, str.casefold)
+            return db.execute("SELECT count(*) FROM entries WHERE instr(fold(raw),?)>0",
+                              (query.casefold(),)).fetchone()[0]
+
     def query(self, payload, max_page):
         severity = payload.get("Severity", "")
         if severity not in ("", "all", "error", "warning", "info"):

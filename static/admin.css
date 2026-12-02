@@ -121,3 +121,6 @@
   gap: 8px 12px;
   margin: 18px 18px 0;
 }
+
+.bundle-search-match { background: rgba(0, 103, 203, .12); }
+.bundle-search-match td:first-child { border-left: 4px solid #0067cb; }

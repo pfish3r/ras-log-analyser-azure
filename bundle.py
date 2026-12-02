@@ -204,7 +204,7 @@ class BundleStore:
             self.clear(token)
             raise
 
-    def index_query(self, token, log_id, payload, analyser, files=None, overview=None):
+    def index_query(self, token, log_id, payload, analyser, files=None, overview=None, search=None):
         with self.lock:
             self.prune()
             if token not in self.sessions:
@@ -239,6 +239,8 @@ class BundleStore:
                 except Exception:
                     path.unlink(missing_ok=True)
                     raise
+            if search is not None:
+                return {"matches": cache[log_id].search_count(search)}
             if overview is not None:
                 cache[log_id].add_overview(overview, self.is_controller(record))
                 return
@@ -343,6 +345,12 @@ class BundleStore:
             raise ValueError('Invalid bundle selection')
         if not isinstance(payload.get('token'), str):
             raise ValueError('Invalid investigation token')
+        if path == '/api/bundle/search':
+            query = payload.get('query')
+            if not isinstance(query, str) or not query.strip() or len(query) > 256:
+                raise ValueError('Enter search text between 1 and 256 characters.')
+            return self.index_query(payload['token'], payload.get('log_id'), {}, analyser,
+                                    search=query.strip())
         if path == '/api/bundle/overview':
             return self.overview_status(payload['token'], analyser)
         if path in ('/api/bundle/clear', '/api/investigation/clear'):

@@ -35,6 +35,26 @@ class BundleTests(unittest.TestCase):
                 self.store.upload(io.BytesIO(raw), len(raw))
         self.assertFalse(self.store.sessions)
 
+    def test_bundle_search_literal_case_insensitive_and_session_scoped(self):
+        raw = make_zip([('one_DebugLog.zip', make_zip([('controller.log', '[I] HOST-01 connected\n[E] host-01 failed\n[I] 100%_ready')])),
+                        ('two_DebugLog.zip', make_zip([('gateway.log', '[I] different host')]))])
+        result = self.store.upload(io.BytesIO(raw), len(raw))
+        logs = [log for server in result['servers'] for log in server['logs']]
+        def search(token, log, query):
+            body = json.dumps(dict(token=token, log_id=log['id'], query=query)).encode()
+            return self.store.request('/api/bundle/search', io.BytesIO(body), len(body),
+                                      'application/json', '1', self.collector)
+        self.assertEqual(search(result['token'], logs[0], 'HOST-01')['matches'], 2)
+        self.assertEqual(search(result['token'], logs[1], 'HOST-01')['matches'], 0)
+        self.assertEqual(search(result['token'], logs[0], '%_')['matches'], 1)
+        with self.assertRaises(ValueError):
+            search('unknown-token', logs[0], 'HOST-01')
+        with self.assertRaises(ValueError):
+            search(result['token'], logs[0], ' ')
+        self.store.clear(result['token'])
+        with self.assertRaises(ValueError):
+            search(result['token'], logs[0], 'HOST-01')
+
     def test_nested_inspection_budget_boundary(self):
         from unittest.mock import patch
         log = b'[E] failure\n' * 100
