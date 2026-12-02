@@ -81,7 +81,7 @@ function renderAnalysisItems(){
     const location=el('td',item.timestamp||'Timestamp unavailable');location.append(el('small',item.file));location.append(el('small',`Line ${item.line.toLocaleString()}`));
     const person=el('td',item.user||'Unassigned');person.append(el('small',item.host||'Unknown host'));
     const message=el('td');message.append(el('div',item.raw,'analysis-raw'),errorActions({raw:item.raw,kind:item.severity}));
-    if(item.severity==='error'||item.severity==='warning'){
+    if(query || item.severity==='error'||item.severity==='warning'){
       const context=el('button','View in full log');context.type='button';
       context.addEventListener('click',async()=>{
         if(analysisRunning || busyChanging)return;
@@ -362,7 +362,38 @@ async function loadBundleOverview(token){
     if(bundleData?.token===token)$('bundle-summary-status').textContent=error.message+' Select a log to inspect it individually.';
   }
 }
+function renderBundleSearchResults(){
+  const section=$('bundle-search-results'), list=$('bundle-search-result-list');
+  section.hidden=!bundleData || !bundleSearchQuery;
+  list.replaceChildren();
+  if(section.hidden)return;
+  const token=bundleData.token, query=bundleSearchQuery;
+  const logs=bundleData.servers.flatMap(server=>server.logs);
+  const matches=logs.filter(log=>bundleSearchMatches.get(log.id)>0);
+  $('bundle-search-results-summary').textContent=`${matches.length} matching logs for “${query}” · ${bundleSearchMatches.size} of ${logs.length} logs searched across all servers.`;
+  for(const log of matches){
+    const item=el('li'), details=el('div'), button=el('button','View matches');
+    details.append(el('strong',`${log.server} · ${log.name}`),el('small',log.path),
+      el('span',`${bundleSearchMatches.get(log.id).toLocaleString()} matching entries`));
+    button.type='button';button.disabled=analysisRunning || busyChanging;
+    button.setAttribute('aria-label',`View matches in ${log.server} / ${log.path}`);
+    button.addEventListener('click',async()=>{
+      if(analysisRunning || busyChanging || bundleData?.token!==token)return;
+      clearTimeout(analysisSearchTimer);
+      $('analysis-search').value=query;$('analysis-severity').value='all';
+      $('analysis-period').value='all';appliedAnalysisPeriod='all';analysisOffset=0;
+      if(await runAnalysis({token,log_id:log.id})){
+        $('analysis-message').textContent=`Matches for “${query}” in ${log.server} / ${log.name}. Choose View in full log beside an entry for surrounding lines.`;
+        $('analysis-summary').scrollIntoView({block:'start',behavior:'smooth'});
+        $('analysis-summary').focus({preventScroll:true});
+      }
+    });
+    item.append(details,button);list.append(item);
+  }
+  if(!matches.length)list.append(el('li',bundleSearchMatches.size===logs.length?'No matching logs found.':'No matches found in the logs searched so far.'));
+}
 function renderBundleLogs(){
+  renderBundleSearchResults();
   if(!bundleData)return;
   const server=$('bundle-server').value;
   const servers=bundleData.servers.filter(s=>!server||s.name===server);
@@ -408,6 +439,7 @@ function updateControls(){
   $('clear-investigation').disabled=busy || !(investigationToken || $('analysis-files').files.length || $('bundle-file').files.length);
   $('bundle-upload').disabled=busy;
   $('analyze-files').disabled=busy;
+  for(const button of $('bundle-search-result-list').querySelectorAll('button'))button.disabled=busy;
 }
 function resetView(clearInputs){
   clearTimeout(expiryTimer);
