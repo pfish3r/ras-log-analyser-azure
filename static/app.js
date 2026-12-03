@@ -83,15 +83,7 @@ function renderAnalysisItems(){
     const message=el('td');message.append(el('div',item.raw,'analysis-raw'),errorActions({raw:item.raw,kind:item.severity}));
     if(query || item.severity==='error'||item.severity==='warning'){
       const context=el('button','View in full log');context.type='button';
-      context.addEventListener('click',async()=>{
-        if(analysisRunning || busyChanging)return;
-        $('analysis-file').value=item.file_id;$('analysis-severity').value='all';$('analysis-period').value='all';$('analysis-search').value='';
-        analysisOffset=Math.floor((item.line-1)/500)*500;
-        if(await runAnalysis(analysisSource,true)){
-          selectedAnalysisIssue=item;renderAnalysisItems();
-          const target=$(`analysis-row-${item.id}`);target?.scrollIntoView({block:'center'});target?.focus({preventScroll:true});
-        }
-      });message.append(context);
+      context.addEventListener('click',()=>openFullLog(item));message.append(context);
     }
     row.append(level,location,person,message);return row;
   });
@@ -583,3 +575,56 @@ function showSessionNotice() {
   dialog.showModal();
 }
 showSessionNotice();
+
+let fullLogState=null, fullLogRequest=0;
+async function openFullLog(item){
+  fullLogState={source:{...analysisSource},file:item.file_id,line:item.line,name:item.file,offset:0,total:0,loading:false};
+  $('full-log-lines').replaceChildren();
+  $('full-log-title').textContent=`Full log · ${item.file}`;
+  $('full-log-jump').value=item.line;
+  $('full-log-dialog').showModal();
+  await loadFullLog(Math.floor((item.line-1)/500)*500,item.line);
+}
+async function loadFullLog(offset,target=null,fromEnd=false){
+  const state=fullLogState;if(!state)return;
+  const request=++fullLogRequest;state.loading=true;
+  $('full-log-status').textContent='Loading log lines…';
+  $('full-log-prev').disabled=true;$('full-log-next').disabled=true;
+  try{
+    const response=await fetch('/api/investigation/query',{method:'POST',headers:{'Content-Type':'application/json','X-Logwatch-Analyze':'1'},body:JSON.stringify({token:state.source.token,log_id:state.source.log_id||'',FileId:state.file,Severity:'all',Query:'',Offset:Math.max(0,offset),PageSize:500})});
+    if(!response.ok)throw new Error('Unable to load this log. The investigation may have expired.');
+    const data=await response.json();if(request!==fullLogRequest || fullLogState!==state)return;
+    state.offset=data.offset;state.total=data.matched;
+    const rows=data.issues.map(item=>{
+      const row=el('div');row.className='full-log-line';row.dataset.line=item.line;
+      if(item.line===state.line)row.classList.add('full-log-selected');
+      row.append(el('span',String(item.line),'full-log-number'),el('span',item.raw));return row;
+    });
+    const viewport=$('full-log-lines');viewport.replaceChildren(...rows);
+    $('full-log-status').textContent=`Lines ${data.offset+1}–${data.offset+rows.length} of ${data.matched.toLocaleString()} · Selected entry: line ${state.line.toLocaleString()}`;
+    $('full-log-prev').disabled=state.offset===0;
+    $('full-log-next').disabled=state.offset+rows.length>=state.total;
+    $('full-log-jump').max=state.total;
+    viewport.scrollTop=fromEnd?Math.max(1,viewport.scrollHeight-viewport.clientHeight-2):2;
+    if(target){
+      const row=rows.find(row=>Number(row.dataset.line)===target);
+      if(row)viewport.scrollTop=Math.max(2,row.offsetTop-viewport.clientHeight/2);
+    }
+    viewport.focus({preventScroll:true});
+  }catch(error){if(request===fullLogRequest)$('full-log-status').textContent=error.message;}
+  finally{if(request===fullLogRequest)state.loading=false;}
+}
+$('full-log-close').addEventListener('click',()=>$('full-log-dialog').close());
+$('full-log-dialog').addEventListener('close',()=>{fullLogRequest++;fullLogState=null;});
+$('full-log-prev').addEventListener('click',()=>loadFullLog(Math.max(0,fullLogState.offset-500),null,true));
+$('full-log-next').addEventListener('click',()=>loadFullLog(fullLogState.offset+500));
+$('full-log-selected').addEventListener('click',()=>loadFullLog(Math.floor((fullLogState.line-1)/500)*500,fullLogState.line));
+$('full-log-jump-form').addEventListener('submit',event=>{
+  event.preventDefault();const line=Number($('full-log-jump').value);
+  if(fullLogState && line>=1 && line<=fullLogState.total)loadFullLog(Math.floor((line-1)/500)*500,line);
+});
+$('full-log-lines').addEventListener('wheel',event=>{
+  const state=fullLogState,view=$('full-log-lines');if(!state || state.loading)return;
+  if(event.deltaY>0 && view.scrollTop+view.clientHeight>=view.scrollHeight-3 && state.offset+500<state.total){event.preventDefault();loadFullLog(state.offset+500);}
+  else if(event.deltaY<0 && view.scrollTop<=3 && state.offset>0){event.preventDefault();loadFullLog(Math.max(0,state.offset-500),null,true);}
+},{passive:false});

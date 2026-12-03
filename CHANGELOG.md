@@ -1,5 +1,9 @@
 # Feature changelog
 
+## v1.4.2
+
+- View in full log now opens a contained, scrollable viewer at the selected entry, highlighted in context. Browse adjacent sections, jump to a line or return to the selected entry without changing analysis filters.
+
 ## v1.4.1
 
 - Added a dedicated bundle search results list with server, archive path, matching-entry counts and View matches buttons. Results appear during the search and open the matching entries directly. All matching entries, including information entries, offer View in full log for surrounding context.

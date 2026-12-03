@@ -101,6 +101,10 @@ When a message contains a saved phrase and the severity matches, select **Resolu
 
 For help, give your Sales Engineer the exact error text, the upload type and approximate size, the filters used, and the last step that worked. A short, redacted example is usually enough to begin investigating.
 
+## Full log viewer
+
+Choose **View in full log** beside an entry to open a scrollable window at that line. The original entry stays highlighted. Scroll past the top or bottom to load adjacent sections, or use **Previous 500 lines** and **Next 500 lines** (also available on touch devices). Enter a line number and choose **Go**, or **Jump to selected entry** to return. The viewer includes all severities and blank lines and leaves your analysis filters unchanged. Close it to return to results.
+
 ## Search across a support bundle
 
 Use **Search all bundle logs** to find a hostname, IP address or other text. Search is literal and case-insensitive across all servers and dates, covering the text logs available in the bundle. Matching logs are highlighted and show matching-entry counts. Progress continues while you browse; logs not yet checked say Search pending. The dedicated **Search results** list shows matching logs from every server, independently of the server selector. Choose **View matches** to jump directly to matching entries, then **View in full log** beside any matching entry to see its surrounding lines, including information entries. **Clear search** removes the highlights. Initial searches may wait for logs to be indexed; subsequent searches reuse those indexes. Binary and skipped files are not searched.

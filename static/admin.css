@@ -131,3 +131,13 @@
 #bundle-search-result-list li > div { flex: 1 1 260px; min-width: 0; }
 #bundle-search-result-list strong, #bundle-search-result-list small, #bundle-search-result-list span { display: block; overflow-wrap: anywhere; }
 #bundle-search-result-list small { color: var(--muted); margin-block: 4px; }
+
+#full-log-dialog { width: min(1400px, 96vw); }
+.full-log-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; }
+.full-log-toolbar form { display: flex; align-items: center; gap: 8px; }
+#full-log-jump { width: 110px; }
+#full-log-status, #full-log-dialog > .note { margin: 8px 14px; }
+#full-log-lines { position: relative; height: 60vh; overflow: auto; overscroll-behavior: contain; padding: 8px; font: 13px/24px monospace; }
+.full-log-line { display: flex; white-space: pre; min-width: max-content; min-height: 24px; }
+.full-log-number { flex: 0 0 80px; color: var(--muted); user-select: none; text-align: right; padding-right: 16px; }
+.full-log-selected { background: rgba(0,103,203,.18); outline: 2px solid #0067cb; outline-offset: -2px; }
